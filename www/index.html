@@ -267,7 +267,60 @@ async function enterDashboard(){
     msg('loginMsg',e.message);
   }
 }
-function dashboardHome(){dataArea.innerHTML='<div class="card"><div class="title">Pronto para agendar?</div><p class="small">Escolha um serviço ou barbeiro para continuar.</p><button class="btn primary" onclick="openBooking()">📅 Agendar meu horário</button></div><div id="homePromotions"></div>';if(currentRole==='client')loadHomePromotions()}
+function dashboardHome(){
+  if(currentRole==='admin')return openAdmin();
+
+  document.getElementById('clientMenu')?.classList.add('hidden');
+
+  dataArea.innerHTML=`
+    <div class="card">
+      <div class="title">Bem-vindo à Kekel Barbearia</div>
+      <p class="small">Seu próximo visual começa aqui. Escolha o que deseja fazer.</p>
+    </div>
+
+    <div class="grid home-grid">
+      <button class="home-tile" onclick="openBooking()">
+        <span class="home-icon">✂</span>
+        <strong>Agendar horário</strong>
+        <small>Escolha seu atendimento</small>
+      </button>
+
+      <button class="home-tile" onclick="loadServices()">
+        <span class="home-icon">◇</span>
+        <strong>Serviços</strong>
+        <small>Conheça nossos serviços</small>
+      </button>
+
+      <button class="home-tile" onclick="loadBarbers()">
+        <span class="home-icon">♙</span>
+        <strong>Barbeiros</strong>
+        <small>Conheça nossa equipe</small>
+      </button>
+
+      <button class="home-tile" onclick="loadClientPlans()">
+        <span class="home-icon">★</span>
+        <strong>Planos mensais</strong>
+        <small>Confira nossos planos</small>
+      </button>
+
+      <button class="home-tile" onclick="loadMine()">
+        <span class="home-icon">▤</span>
+        <strong>Meus agendamentos</strong>
+        <small>Consulte seus horários</small>
+      </button>
+
+      <button class="home-tile" onclick="loadClientPromotions()">
+        <span class="home-icon">✧</span>
+        <strong>Promoções</strong>
+        <small>Veja nossas ofertas</small>
+      </button>
+    </div>
+
+    <div id="homePromotions"></div>
+  `;
+
+  if(currentRole==='client')loadHomePromotions();
+}
 async function loadServices(){dataArea.innerHTML='<div class="card">Carregando serviços...</div>';const r=await sb.from('services').select('id,name,duration_minutes,price').eq('active',true).order('name');if(r.error)return dataArea.innerHTML='<div class="card"><div class="msg err">'+r.error.message+'</div></div>';dataArea.innerHTML='<div class="card"><div class="title">Serviços</div>'+((r.data||[]).map(s=>'<div class="item service"><div><strong>'+esc(s.name)+'</strong><span class="small">'+(s.duration_minutes||30)+' min</span></div><div class="price">R$ '+Number(s.price||0).toFixed(2).replace('.',',')+'</div></div>').join('')||'<p class="small">Nenhum serviço ativo.</p>')+'</div>'}
 async function loadBarbers(){dataArea.innerHTML='<div class="card">Carregando barbeiros...</div>';const r=await sb.from('barbers').select('id,name,photo_url').eq('active',true).order('name');if(r.error)return dataArea.innerHTML='<div class="card"><div class="msg err">'+esc(r.error.message)+'</div></div>';dataArea.innerHTML='<div class="card"><div class="title">Barbeiros</div>'+((r.data||[]).map(b=>'<div class="item">'+(b.photo_url?'<img class="photo" src="'+esc(b.photo_url)+'" alt="Foto do barbeiro">':'')+'<strong>'+esc(b.name)+'</strong><span class="small">Barbeiro ativo</span></div>').join('')||'<p class="small">Nenhum barbeiro ativo.</p>')+'</div>'}
 let bookingState={services:[],barbers:[],settings:null,selectedTime:null};
