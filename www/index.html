@@ -552,6 +552,55 @@ async function adminTogglePromotion(id,active){const r=await sb.from('promotions
 async function adminDeletePromotion(id){if(!confirm('Excluir esta promoção?'))return;const r=await sb.from('promotions').delete().eq('id',id);if(r.error)alert(r.error.message);else adminPromotions()}
 async function loadHomePromotions(){const box=document.getElementById('homePromotions');if(!box)return;const r=await sb.from('promotions').select('id,title,description,image_url,promotion_type,original_price,promotional_price').eq('active',true).order('sort_order').limit(3);if(r.error){box.innerHTML='';return}box.innerHTML=(r.data||[]).map(x=>'<div class="card promo-card">'+(x.image_url?'<img class="promo-image" src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'">':'')+'<div class="promo-label">'+(x.promotion_type==='daily'?'PROMOÇÃO DO DIA':x.promotion_type==='weekly'?'PROMOÇÃO DA SEMANA':'PROMOÇÃO DO MÊS')+'</div><h2 class="promo-title">'+esc(x.title)+'</h2><p class="promo-copy">'+esc(x.description||'')+'</p>'+(x.promotional_price!=null?'<div class="price">R$ '+Number(x.promotional_price).toFixed(2).replace('.',',')+'</div>':'')+'</div>').join('')}
 async function loadClientPromotions(){dataArea.innerHTML='<div class="card"><div class="title">🔥 Promoções</div><p class="small">Carregando...</p></div>';const r=await sb.from('promotions').select('*').eq('active',true).order('sort_order');if(r.error){dataArea.innerHTML='<div class="card">'+adminMsg(r.error.message)+'</div>';return}dataArea.innerHTML='<div class="card"><div class="title">🔥 Promoções</div>'+((r.data||[]).map(x=>'<div class="item">'+(x.image_url?'<img class="promo-image" src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'">':'')+'<strong>'+esc(x.title)+'</strong><div class="small">'+esc(x.description||'')+'</div>'+(x.promotional_price!=null?'<div class="price">R$ '+Number(x.promotional_price).toFixed(2).replace('.',',')+'</div>':'')+'</div>').join('')||'<p class="small">Nenhuma promoção disponível.</p>')+'</div>'}
+  
+function openStore(){
+  loadClientProducts();
+}
+
+async function loadClientProducts(){
+  dataArea.innerHTML=
+    '<div class="card"><div class="title">🛍 Loja de produtos</div><p class="small">Carregando produtos...</p></div>';
+
+  const r=await sb
+    .from('products')
+    .select('*')
+    .eq('active',true)
+    .order('sort_order');
+
+  if(r.error){
+    dataArea.innerHTML=
+      '<div class="card"><p>Erro ao carregar produtos: '+esc(r.error.message)+'</p></div>';
+    return;
+  }
+
+  const products=r.data||[];
+
+  dataArea.innerHTML=`
+    <div class="card">
+      <button class="btn secondary" onclick="dashboardHome()">← Voltar</button>
+      <div class="title">🛍 Loja de produtos</div>
+      <p class="small">Confira nossos produtos e faça seu pedido pelo WhatsApp.</p>
+
+      <div class="products-row">
+        ${products.map(x=>`
+          <div class="product-card">
+            ${x.image_url
+              ? `<img class="product-image" src="${esc(x.image_url)}" alt="${esc(x.name)}">`
+              : '<div class="product-image product-placeholder">🛍</div>'}
+            <strong>${esc(x.name)}</strong>
+            <p class="small">${esc(x.description||'')}</p>
+            <div class="price">R$ ${Number(x.price).toFixed(2).replace('.',',')}</div>
+            <a class="btn primary" target="_blank"
+              href="https://wa.me/5596981448119?text=${encodeURIComponent('Olá! Tenho interesse em comprar o produto '+x.name+' no valor de R$ '+Number(x.price).toFixed(2).replace('.',',')+'.')}">
+              Comprar pelo WhatsApp
+            </a>
+          </div>
+        `).join('')||'<p class="small">Nenhum produto disponível no momento.</p>'}
+      </div>
+    </div>
+  `;
+}
+
 async function loadClientPlans(){dataArea.innerHTML='<div class="card"><div class="title">⭐ Planos mensais</div><p class="small">Carregando...</p></div>';const r=await sb.from('membership_plans').select('id,name,price').eq('active',true).order('sort_order');if(r.error){dataArea.innerHTML='<div class="card">'+adminMsg(r.error.message)+'</div>';return}dataArea.innerHTML='<div class="card"><div class="title">⭐ Planos mensais</div><p class="small">Consulte os planos disponíveis na Kekel Barbearia.</p>'+((r.data||[]).map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="price">R$ '+Number(x.price).toFixed(2).replace('.',',')+' / mês</div></div>').join('')||'<p class="small">Nenhum plano disponível no momento.</p>')+'</div>'}
 
 
