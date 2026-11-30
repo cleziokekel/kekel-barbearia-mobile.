@@ -605,6 +605,116 @@ async function adminSavePromotion(id,oldImage){
 async function adminTogglePromotion(id,active){const r=await sb.from('promotions').update({active,updated_at:new Date().toISOString()}).eq('id',id);if(r.error)alert(r.error.message);else adminPromotions()}
 async function adminDeletePromotion(id){if(!confirm('Excluir esta promoção?'))return;const r=await sb.from('promotions').delete().eq('id',id);if(r.error)alert(r.error.message);else adminPromotions()}
 async function loadHomePromotions(){const box=document.getElementById('homePromotions');if(!box)return;const r=await sb.from('promotions').select('id,title,description,image_url,promotion_type,original_price,promotional_price').eq('active',true).order('sort_order').limit(3);if(r.error){box.innerHTML='';return}box.innerHTML=(r.data||[]).map(x=>'<div class="card promo-card">'+(x.image_url?'<img class="promo-image" src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'">':'')+'<div class="promo-label">'+(x.promotion_type==='daily'?'PROMOÇÃO DO DIA':x.promotion_type==='weekly'?'PROMOÇÃO DA SEMANA':'PROMOÇÃO DO MÊS')+'</div><h2 class="promo-title">'+esc(x.title)+'</h2><p class="promo-copy">'+esc(x.description||'')+'</p>'+(x.promotional_price!=null?'<div class="price">R$ '+Number(x.promotional_price).toFixed(2).replace('.',',')+'</div>':'')+'</div>').join('')}
+  
+async function adminProducts(){
+  adminArea.innerHTML='<div class="card"><div class="title">🛍 Produtos</div><p class="small">Carregando...</p></div>';
+
+  const r=await sb.from('products').select('*').order('sort_order').order('created_at',{ascending:false});
+
+  if(r.error){
+    adminArea.innerHTML='<div class="card">'+adminMsg(r.error.message)+'</div>';
+    return;
+  }
+
+  adminArea.innerHTML='<div class="card"><div class="title">🛍 Loja de produtos</div><button class="btn primary" onclick="adminNewProduct()">＋ Novo produto</button>'+
+    ((r.data||[]).map(x=>
+      '<div class="item">'+
+      (x.image_url?'<img class="product-image" src="'+esc(x.image_url)+'" alt="Produto">':'')+
+      '<strong>'+esc(x.name)+'</strong>'+
+      '<div class="small">R$ '+Number(x.price).toFixed(2).replace('.',',')+' • '+(x.active?'Ativo':'Inativo')+' • Ordem: '+x.sort_order+'</div>'+
+      '<button class="btn secondary" onclick="adminEditProduct(\''+x.id+'\')">✏️ Editar</button>'+
+      '<button class="btn secondary" onclick="adminToggleProduct(\''+x.id+'\','+(!x.active)+')">'+(x.active?'Desativar':'Ativar')+'</button>'+
+      '<button class="btn danger" onclick="adminDeleteProduct(\''+x.id+'\')">Excluir</button>'+
+      '</div>'
+    ).join('')||'<p class="small">Nenhum produto cadastrado.</p>')+
+    '</div>';
+}
+
+function productForm(x={}){
+  const idArg=x.id?"'"+x.id+"'":'null';
+
+  adminArea.innerHTML=
+    '<div class="card">'+
+    '<div class="title">'+(x.id?'✏️ Editar produto':'＋ Novo produto')+'</div>'+
+    '<div class="field"><label>Nome do produto</label><input id="productName" value="'+esc(x.name||'')+'"></div>'+
+    '<div class="field"><label>Descrição</label><textarea id="productDescription">'+esc(x.description||'')+'</textarea></div>'+
+    '<div class="field"><label>Preço (R$)</label><input id="productPrice" type="number" min="0" step="0.01" value="'+(x.price??'')+'"></div>'+
+    '<div class="field"><label>Ordem no catálogo</label><input id="productOrder" type="number" value="'+(x.sort_order??0)+'"></div>'+
+    '<div class="field"><label>Foto (JPG, PNG ou WebP até 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
+    (x.image_url?'<img class="product-image" src="'+esc(x.image_url)+'" alt="Foto atual">':'')+
+    '<div id="productMsg"></div>'+
+    '<button class="btn primary" data-old-image="'+esc(x.image_url||'')+'" onclick="adminSaveProduct('+idArg+',this.dataset.oldImage)">Salvar produto</button>'+
+    '<button class="btn secondary" onclick="adminProducts()">Voltar</button>'+
+    '</div>';
+}
+
+function adminNewProduct(){
+  productForm();
+}
+
+async function adminEditProduct(id){
+  const r=await sb.from('products').select('*').eq('id',id).single();
+  if(r.error)return alert(r.error.message);
+  productForm(r.data);
+}
+
+async function adminSaveProduct(id,oldImage){
+  const get=n=>document.getElementById(n);
+  const output=get('productMsg');
+
+  try{
+    const name=get('productName').value.trim();
+    const description=get('productDescription').value.trim();
+    const price=Number(get('productPrice').value);
+    const sort_order=Number(get('productOrder').value)||0;
+    const file=get('productImage').files[0];
+
+    if(!name)throw new Error('Informe o nome do produto.');
+    if(get('productPrice').value===''||!Number.isFinite(price)||price<0)
+      throw new Error('Informe um preço válido.');
+
+    if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024))
+      throw new Error('Use JPG, PNG ou WebP com até 5 MB.');
+
+    let image_url=oldImage||null;
+
+    if(file){
+      const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+      const path='catalogo/produto-'+Date.now()+'.'+ext;
+      const up=await sb.storage.from('produtos').upload(path,file,{upsert:false,contentType:file.type});
+      if(up.error)throw up.error;
+      image_url=sb.storage.from('produtos').getPublicUrl(path).data.publicUrl;
+    }
+
+    const payload={name,description:description||null,price,sort_order,image_url};
+
+    const r=id
+      ? await sb.from('products').update(payload).eq('id',id)
+      : await sb.from('products').insert({...payload,active:true});
+
+    if(r.error)throw r.error;
+
+    alert('Produto salvo com sucesso!');
+    adminProducts();
+
+  }catch(e){
+    output.innerHTML=adminMsg('Erro: '+e.message);
+  }
+}
+
+async function adminToggleProduct(id,active){
+  const r=await sb.from('products').update({active}).eq('id',id);
+  if(r.error)alert(r.error.message);
+  else adminProducts();
+}
+
+async function adminDeleteProduct(id){
+  if(!confirm('Deseja excluir este produto?'))return;
+  const r=await sb.from('products').delete().eq('id',id);
+  if(r.error)alert(r.error.message);
+  else adminProducts();
+}
+
 async function loadClientPromotions(){dataArea.innerHTML='<div class="card"><div class="title">🔥 Promoções</div><p class="small">Carregando...</p></div>';const r=await sb.from('promotions').select('*').eq('active',true).order('sort_order');if(r.error){dataArea.innerHTML='<div class="card">'+adminMsg(r.error.message)+'</div>';return}dataArea.innerHTML='<div class="card"><div class="title">🔥 Promoções</div>'+((r.data||[]).map(x=>'<div class="item">'+(x.image_url?'<img class="promo-image" src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'">':'')+'<strong>'+esc(x.title)+'</strong><div class="small">'+esc(x.description||'')+'</div>'+(x.promotional_price!=null?'<div class="price">R$ '+Number(x.promotional_price).toFixed(2).replace('.',',')+'</div>':'')+'</div>').join('')||'<p class="small">Nenhuma promoção disponível.</p>')+'</div>'}
   
 function openStore(){
