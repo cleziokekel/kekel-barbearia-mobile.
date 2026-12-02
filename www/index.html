@@ -459,7 +459,7 @@ async function ensureProfile(){
   const isAdmin=role==='admin';
 
   document.getElementById('clientMenu')?.classList.add('hidden');
-  document.getElementById('clientActions')?.classList.toggle('hidden',isAdmin);
+  document.getElementById('clientActions')?.classList.remove('hidden');
   document.getElementById('clientNav')?.classList.toggle('hidden',isAdmin);
   document.getElementById('adminMenu')?.classList.toggle('hidden',!isAdmin);
 }
