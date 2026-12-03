@@ -370,7 +370,7 @@ body{
 </section>
 <section id="profile" class="screen"><button class="back" onclick="show('dashboard')">← Voltar</button><div class="card"><div class="title">👤 Meu Perfil</div><div id="profileAvatar"></div><div id="profileMsg"></div><div class="field"><label>Nome completo</label><input id="profileName" autocomplete="name"></div><div class="field"><label>Telefone</label><input id="profilePhone" autocomplete="tel"></div><div class="field"><label>E-mail</label><input id="profileEmail" type="email" disabled></div><button class="btn primary" onclick="saveProfile()">Salvar alterações</button></div></section>
 <section id="notifications" class="screen"><button class="back" onclick="show('dashboard')">← Voltar</button><div class="card"><div class="title">🔔 Notificações</div><p class="small">Escolha quais avisos você quer receber quando o push nativo estiver ativado.</p><div class="field"><label><input id="notifyBooking" type="checkbox" checked> Confirmação de agendamento</label></div><div class="field"><label><input id="notifyReminder" type="checkbox" checked> Lembrete do atendimento</label></div><div id="notifyMsg"></div><button class="btn primary" onclick="saveNotificationPrefs()">Salvar preferências</button></div></section>
-<section id="admin" class="screen"><button class="back" onclick="show('dashboard')">← Voltar ao painel</button><div class="card"><div class="title">👑 Área Administrativa</div><p class="small">Controle rápido da agenda, clientes, barbeiros e serviços.</p><div class="grid"><button class="btn secondary" onclick="adminAgenda()">📆 Agenda</button><button class="btn secondary" onclick="adminClients()">👤 Clientes</button><button class="btn secondary" onclick="adminBarbers()">💈 Barbeiros</button><button class="btn secondary" onclick="adminServices()">✂️ Serviços</button><button class="btn secondary" onclick="adminWeeklyHours()">🕒 Horários</button><button class="btn secondary" onclick="adminPlans()">⭐ Planos mensais</button><button class="btn secondary" onclick="adminPromotions()">🔥 Promoções</button><button class="btn secondary" onclick="adminProducts()">🛍 Produtos</button></div></div><div id="adminArea"></div></section><p class="small" style="text-align:center;margin-top:18px">Kekel Barbearia • Web + Android + iPhone</p></main>
+<section id="admin" class="screen"><button class="back" onclick="show('dashboard')">← Voltar ao painel</button><div class="card"><div class="title">👑 Área Administrativa</div><p class="small">Controle rápido da agenda, clientes, barbeiros e serviços.</p><div class="grid"><button class="btn secondary" onclick="adminAgenda()">📆 Agenda</button><button class="btn secondary" onclick="adminClients()">👤 Clientes</button><button class="btn secondary" onclick="adminBarbers()">💈 Barbeiros</button><button class="btn secondary" onclick="adminServices()">✂️ Serviços</button><button class="btn secondary" onclick="adminWeeklyHours()">🕒 Horários</button><button class="btn secondary" onclick="adminPlans()">⭐ Planos mensais</button><button class="btn secondary" onclick="adminPromotions()">🔥 Promoções</button><button class="btn secondary" onclick="adminProducts()">🛒 Produtos</button><button class="btn secondary" onclick="adminLoyalty()">🎟️ Cartão fidelidade</button></div></div><div id="adminArea"></div></section><p class="small" style="text-align:center;margin-top:18px">Kekel Barbearia • Web + Android + iPhone</p></main>
 <script>
 const cfg=window.KEKEL_CONFIG||{};let sb=null;let currentUser=null;
 function init(){if(!window.supabase||!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY)return;sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);sb.auth.getSession().then(({data})=>{if(data.session){currentUser=data.session.user;enterDashboard()}});sb.auth.onAuthStateChange((_e,s)=>{currentUser=s?.user||null})}
@@ -386,7 +386,7 @@ function dashboardHome(){
   dataArea.innerHTML=`
     <section class="home-section home-products">
       <div class="home-section-heading">
-        <div class="title">🛍 Catálogo da loja</div>
+        <div class="title">🛒 Catálogo da loja</div>
         <button class="home-see-all" onclick="openStore()">Ver todos</button>
       </div>
       <div id="homeProducts" class="products-row">
@@ -433,9 +433,14 @@ function dashboardHome(){
         <small>Veja nossas ofertas</small>
       </button>
       <button class="home-tile" onclick="openStore()">
-        <span class="home-icon">🛍</span>
+        <span class="home-icon">🛒</span>
         <strong>Loja de produtos</strong>
         <small>Conheça nossos produtos</small>
+      </button>
+      <button class="home-tile" id="loyaltyTile" onclick="openLoyalty()" style="display:none">
+        <span class="home-icon">🎟️</span>
+        <strong>Cartão fidelidade</strong>
+        <small>Junte 10 cortes e ganhe 1 grátis</small>
       </button>
     </div>
   `;
@@ -443,6 +448,7 @@ function dashboardHome(){
   if(currentRole==='client'){
     loadHomeProducts();
     loadHomePromotions();
+    refreshLoyaltyTile();
   }
 }
 
@@ -483,7 +489,7 @@ function dashboardHome(){
   dataArea.innerHTML=`
     <section class="home-section home-products">
       <div class="home-section-heading">
-        <div class="title">🛍 Catálogo da loja</div>
+        <div class="title">🛒 Catálogo da loja</div>
         <button class="home-see-all" onclick="openStore()">Ver todos</button>
       </div>
       <div id="homeProducts" class="products-row">
@@ -530,7 +536,7 @@ function dashboardHome(){
         <small>Veja nossas ofertas</small>
       </button>
       <button class="home-tile" onclick="openStore()">
-        <span class="home-icon">🛍</span>
+        <span class="home-icon">🛒</span>
         <strong>Loja de produtos</strong>
         <small>Conheça nossos produtos</small>
       </button>
@@ -571,8 +577,7 @@ async function loadBookingSlots(){
 function renderBookingBarberPreview(){const box=document.getElementById('bkBarberPreview');if(!box)return;const b=bookingState.barbers.find(x=>x.id===bkBarber.value);box.innerHTML=b?'<div class="barber-preview">'+(b.photo_url?'<img src="'+esc(b.photo_url)+'" alt="Foto de '+esc(b.name)+'">':'<div class="photo">💈</div>')+'<div><strong>'+esc(b.name)+'</strong><div class="small">Barbeiro selecionado</div></div></div>':''}
 function selectBookingSlot(t){bookingState.selectedTime=t;document.querySelectorAll('.slot').forEach(x=>x.classList.toggle('selected',x.textContent.startsWith(t)));const svc=bookingState.services.find(x=>x.id===bkService.value);bkConfirm.innerHTML='<div class="item"><strong>Confirmar agendamento</strong><div class="small">'+esc(svc?.name||'Serviço')+' • '+t+' • '+bkDate.value+'</div><button class="btn primary" onclick="confirmBookingMobile()">✅ Confirmar</button></div>'}
 async function confirmBookingMobile(){if(!bookingState.selectedTime)return;const svc=bookingState.services.find(x=>x.id===bkService.value);const chosen=bkBarber.value||null;const day=bkDate.value;const startLocal=new Date(day+'T'+bookingState.selectedTime+':00');const endLocal=new Date(startLocal.getTime()+(Number(svc.duration_minutes)||30)*60000);const q=await sb.from('bookings').select('id,barber_id,start_at,end_at').lt('start_at',endLocal.toISOString()).gt('end_at',startLocal.toISOString()).neq('status','cancelled');if(q.error)return alert(q.error.message);const candidates=chosen?bookingState.barbers.filter(x=>x.id===chosen):bookingState.barbers;const free=candidates.find(b=>!(q.data||[]).some(r=>r.barber_id===b.id));if(!free)return alert('Esse horário acabou de ser ocupado. Escolha outro.');const ins=await sb.from('bookings').insert({client_id:currentUser.id,service_id:svc.id,barber_id:free.id,start_at:startLocal.toISOString(),end_at:endLocal.toISOString(),status:'confirmed'});if(ins.error)return alert('Não foi possível confirmar: '+ins.error.message);alert('Agendamento confirmado!');await loadMine()}
-async function loadMine(){dataArea.innerHTML='<div class="card"><div class="title">📋 Meus agendamentos</div><p class="small">Carregando...</p></div>';const r=await sb.from('bookings').select('id,start_at,end_at,status,services(name,price),barbers(name)').eq('client_id',currentUser.id).order('start_at',{ascending:false}).limit(30);if(r.error){dataArea.innerHTML='<div class="card"><div class="msg err">'+esc(r.error.message)+'</div></div>';return}dataArea.innerHTML='<div class="card"><div class="title">📋 Meus agendamentos</div>'+((r.data||[]).map(b=>'<div class="item"><strong>'+esc(b.services?.name||'Serviço')+'</strong><div class="small">'+new Date(b.start_at).toLocaleString('pt-BR')+' • '+esc(b.barbers?.name||'Barbeiro')+'</div><span class="badge">'+esc(b.status)+'</span>'+(b.status==='confirmed'?'<button class="btn danger" onclick="cancelBookingMobile(\''+b.id+'\')">Cancelar</button>':'')+'</div>').join('')||'<p class="small">Nenhum agendamento encontrado.</p>')+'</div>'}
-async function cancelBookingMobile(id){if(!confirm('Cancelar este agendamento?'))return;const r=await sb.from('bookings').update({status:'cancelled'}).eq('id',id).eq('client_id',currentUser.id);if(r.error)alert(r.error.message);else await loadMine()}
+async function loadMine(){dataArea.innerHTML='<div class="card"><div class="title">📋 Meus agendamentos</div><p class="small">Carregando...</p></div>';const r=await sb.from('bookings').select('id,start_at,end_at,status,services(name,price),barbers(name)').eq('client_id',currentUser.id).order('start_at',{ascending:false}).limit(30);if(r.error){dataArea.innerHTML='<div class="card"><div class="msg err">'+esc(r.error.message)+'</div></div>';return}dataArea.innerHTML='<div class="card"><div class="title">📋 Meus agendamentos</div>'+((r.data||[]).map(b=>'<div class="item"><strong>'+esc(b.services?.name||'Serviço')+'</strong><div class="small">'+new Date(b.start_at).toLocaleString('pt-BR')+' • '+esc(b.barbers?.name||'Barbeiro')+'</div><span class="badge">'+esc(b.status)+'</span>'+'</div>').join('')||'<p class="small">Nenhum agendamento encontrado.</p>')+'</div>'}
 
 
 async function openProfile(){if(!currentUser)return show('login');show('profile');profileEmail.value=currentUser.email||'';const r=await sb.from('profiles').select('full_name,phone').eq('id',currentUser.id).maybeSingle();if(r.error){msg('profileMsg',r.error.message);return}profileName.value=r.data?.full_name||currentUser.user_metadata?.full_name||'';profilePhone.value=r.data?.phone||currentUser.user_metadata?.phone||'';const avatar=document.getElementById('profileAvatar');avatar.innerHTML='<div class="avatar">👤</div>'}
@@ -588,21 +593,69 @@ async function openAdmin(){
 }
 function adminMsg(text,ok=false){return '<div class="msg '+(ok?'ok':'err')+'">'+esc(text)+'</div>'}
 function adminDate(){return new Date().toISOString().slice(0,10)}
-async function adminAgenda(){
-  adminArea.innerHTML='<div class="card"><div class="title">📆 Agenda de hoje</div><p class="small">Carregando...</p></div>';
-  const d=adminDate(), start=d+'T00:00:00', end=d+'T23:59:59';
-  const r=await sb.from('bookings').select('id,start_at,end_at,status,client_id,service_id,barber_id').gte('start_at',start).lte('start_at',end).order('start_at');
-  if(r.error){adminArea.innerHTML='<div class="card">'+adminMsg(r.error.message)+'</div>';return}
-  const rows=r.data||[]; if(!rows.length){adminArea.innerHTML='<div class="card"><div class="title">📆 Hoje • '+new Date().toLocaleDateString('pt-BR')+'</div><p class="small">Nenhum atendimento para hoje.</p></div>';return}
+async function adminAgenda(selectedDate){
+  const d=selectedDate||adminDate();
+  const dateLabel=new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  adminArea.innerHTML='<div class="card"><div class="title">📆 Agenda</div><div class="field"><label>Escolha o dia para consultar</label><input id="adminAgendaDate" type="date" value="'+d+'"></div><button class="btn primary" onclick="adminAgenda(document.getElementById(&quot;adminAgendaDate&quot;).value)">Consultar data</button><p class="small">Carregando atendimentos de '+dateLabel+'...</p></div>';
+  const startDate=new Date(d+'T00:00:00');
+  const endDate=new Date(startDate);endDate.setDate(endDate.getDate()+1);
+  const start=startDate.toISOString(), end=endDate.toISOString();
+  const r=await sb.from('bookings').select('id,start_at,end_at,status,client_id,service_id,barber_id').gte('start_at',start).lt('start_at',end).order('start_at');
+  if(r.error){adminArea.innerHTML='<div class="card"><div class="title">📆 Agenda • '+dateLabel+'</div>'+adminMsg(r.error.message)+'</div>';return}
+  const rows=r.data||[];
   const ids=(key)=>[...new Set(rows.map(x=>x[key]).filter(Boolean))];
   const [clients,services,barbers]=await Promise.all([sb.from('profiles').select('id,full_name,phone').in('id',ids('client_id')),sb.from('services').select('id,name,price').in('id',ids('service_id')),sb.from('barbers').select('id,name').in('id',ids('barber_id'))]);
   const cm=Object.fromEntries((clients.data||[]).map(x=>[x.id,x])), sm=Object.fromEntries((services.data||[]).map(x=>[x.id,x])), bm=Object.fromEntries((barbers.data||[]).map(x=>[x.id,x]));
   rows.forEach(b=>{b.profiles=cm[b.client_id];b.services=sm[b.service_id];b.barbers=bm[b.barber_id]});
-  adminArea.innerHTML='<div class="card"><div class="title">📆 Hoje • '+new Date().toLocaleDateString('pt-BR')+'</div>'+rows.map(adminBookingCard).join('')+'</div>';
+  adminArea.innerHTML='<div class="card"><div class="title">📆 Agenda • '+dateLabel+'</div><div class="field"><label>Escolha o dia para consultar</label><input id="adminAgendaDate" type="date" value="'+d+'"></div><button class="btn primary" onclick="adminAgenda(document.getElementById(&quot;adminAgendaDate&quot;).value)">Consultar data</button>'+(rows.length?rows.map(adminBookingCard).join(''):'<p class="small">Nenhum atendimento para esta data.</p>')+'</div>';
 }
-function adminBookingCard(b){const client=b.profiles?.full_name||'Cliente', service=b.services?.name||'Serviço', barber=b.barbers?.name||'Barbeiro';return '<div class="item"><strong>'+esc(new Date(b.start_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))+' — '+esc(client)+'</strong><div class="small">'+esc(service)+' • '+esc(barber)+'</div><span class="badge">'+esc(b.status)+'</span><div class="grid">'+(b.status==='confirmed'?'<button class="btn primary" onclick="adminComplete(\''+b.id+'\')">✅ Concluir</button><button class="btn danger" onclick="adminCancel(\''+b.id+'\')">❌ Cancelar</button>':'')+'</div></div>'}
-async function adminComplete(id){const r=await sb.from('bookings').update({status:'completed'}).eq('id',id);if(r.error)alert(r.error.message);else adminAgenda()}
+function adminBookingCard(b){const client=b.profiles?.full_name||'Cliente', service=b.services?.name||'Serviço', barber=b.barbers?.name||'Barbeiro';return '<div class="item"><strong>'+esc(new Date(b.start_at).toLocaleString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))+' — '+esc(client)+'</strong><div class="small">'+esc(service)+' • '+esc(barber)+'</div><span class="badge">'+esc(b.status)+'</span><div class="grid">'+(b.status==='confirmed'?'<button class="btn primary" onclick="adminComplete(\''+b.id+'\')">✅ Concluir</button><button class="btn danger" onclick="adminCancel(\''+b.id+'\')">❌ Cancelar</button>':'')+'</div></div>'}
+async function adminComplete(id){
+  const booking=await sb.from('bookings').select('id,client_id,service_id,status,services(name)').eq('id',id).single();
+  if(booking.error)return alert('Não foi possível consultar o agendamento: '+booking.error.message);
+  if(booking.data.status!=='confirmed')return alert('Este agendamento não está mais pendente.');
+  const r=await sb.from('bookings').update({status:'completed'}).eq('id',id).eq('status','confirmed');
+  if(r.error){alert(r.error.message);return}
+  const serviceName=booking.data.services?.name||'';
+  if(/corte|cabelo/i.test(serviceName)){
+    const settings=await sb.from('loyalty_settings').select('enabled').eq('id',1).maybeSingle();
+    if(!settings.error&&settings.data?.enabled){
+      const ledger=await sb.from('loyalty_bookings').insert({booking_id:id,client_id:booking.data.client_id});
+      if(!ledger.error){
+        const card=await sb.from('loyalty_cards').select('cuts_count,free_cuts').eq('client_id',booking.data.client_id).maybeSingle();
+        if(!card.error){const cuts=Number(card.data?.cuts_count||0)+1, free=Number(card.data?.free_cuts||0)+(cuts>=10?1:0);const upd=await sb.from('loyalty_cards').upsert({client_id:booking.data.client_id,cuts_count:cuts>=10?0:cuts,free_cuts:free,updated_at:new Date().toISOString()},{onConflict:'client_id'});if(upd.error)alert('Atendimento concluído, mas houve erro ao atualizar o cartão fidelidade: '+upd.error.message)}
+      }else if(!String(ledger.error.message||'').toLowerCase().includes('duplicate')){alert('Atendimento concluído, mas não foi possível registrar o ponto: '+ledger.error.message)}
+    }
+  }
+  adminAgenda();
+}
 async function adminCancel(id){if(!confirm('Cancelar este atendimento?'))return;const r=await sb.from('bookings').update({status:'cancelled'}).eq('id',id);if(r.error)alert(r.error.message);else adminAgenda()}
+async function refreshLoyaltyTile(){
+  const tile=document.getElementById('loyaltyTile');if(!tile||currentRole!=='client')return;
+  const setting=await sb.from('loyalty_settings').select('enabled').eq('id',1).maybeSingle();
+  tile.style.display=(!setting.error&&setting.data?.enabled)?'':'none';
+}
+async function openLoyalty(){
+  dataArea.innerHTML='<div class="card"><div class="title">🎟️ Cartão fidelidade</div><p class="small">Carregando seu progresso...</p></div>';
+  const setting=await sb.from('loyalty_settings').select('enabled').eq('id',1).maybeSingle();
+  if(setting.error||!setting.data?.enabled){dataArea.innerHTML='<div class="card"><div class="title">🎟️ Cartão fidelidade</div><p class="small">O programa de fidelidade está temporariamente desativado.</p></div>';return}
+  const r=await sb.from('loyalty_cards').select('cuts_count,free_cuts').eq('client_id',currentUser.id).maybeSingle();
+  if(r.error){dataArea.innerHTML='<div class="card">'+adminMsg('Não foi possível carregar seu cartão: '+r.error.message)+'</div>';return}
+  const cuts=Number(r.data?.cuts_count||0),free=Number(r.data?.free_cuts||0);
+  dataArea.innerHTML='<div class="card"><div class="title">🎟️ Meu cartão fidelidade</div><p class="small">A cada 10 cortes de cabelo concluídos, você ganha 1 corte grátis.</p><div style="font-size:30px;font-weight:800;text-align:center;margin:18px 0">'+cuts+' / 10 cortes</div><div style="height:12px;background:#dfe7df;border-radius:20px;overflow:hidden"><div style="height:100%;width:'+(cuts*10)+'%;background:#20a85a;border-radius:20px"></div></div><p class="small" style="text-align:center;margin-top:12px">'+(10-cuts)+' corte(s) para sua próxima recompensa.</p><div class="msg ok">🎁 Cortes grátis disponíveis: <strong>'+free+'</strong></div></div>';
+}
+async function adminLoyalty(){
+  adminArea.innerHTML='<div class="card"><div class="title">🎟️ Cartão fidelidade</div><p class="small">Carregando configuração...</p></div>';
+  const setting=await sb.from('loyalty_settings').select('enabled').eq('id',1).maybeSingle();
+  if(setting.error){adminArea.innerHTML='<div class="card">'+adminMsg('Execute primeiro o SQL de configuração do cartão fidelidade: '+setting.error.message)+'</div>';return}
+  const enabled=!!setting.data?.enabled;
+  const r=await sb.from('loyalty_cards').select('client_id,cuts_count,free_cuts,profiles(full_name,phone)').order('updated_at',{ascending:false}).limit(100);
+  if(r.error){adminArea.innerHTML='<div class="card">'+adminMsg(r.error.message)+'</div>';return}
+  adminArea.innerHTML='<div class="card"><div class="title">🎟️ Cartão fidelidade</div><p class="small">A cada 10 cortes de cabelo concluídos, o cliente recebe 1 corte grátis.</p><div class="item"><strong>Programa: '+(enabled?'Ativado':'Desativado')+'</strong><button class="btn '+(enabled?'danger':'primary')+'" onclick="toggleLoyalty('+(!enabled)+')">'+(enabled?'Desativar cartão':'Ativar cartão')+'</button></div><h3>Cartões dos clientes</h3>'+((r.data||[]).map(c=>'<div class="item"><strong>'+esc(c.profiles?.full_name||'Cliente')+'</strong><div class="small">'+esc(c.profiles?.phone||'')+' • '+Number(c.cuts_count||0)+'/10 cortes • '+Number(c.free_cuts||0)+' grátis disponível(is)</div>'+(Number(c.free_cuts||0)>0?'<button class="btn secondary" onclick="redeemLoyalty(\''+c.client_id+'\')">🎁 Registrar resgate</button>':'')+'</div>').join('')||'<p class="small">Ainda não há cartões com pontos.</p>')+'</div>';
+}
+async function toggleLoyalty(enabled){const r=await sb.from('loyalty_settings').update({enabled,updated_at:new Date().toISOString()}).eq('id',1);if(r.error){alert('Não foi possível alterar: '+r.error.message);return}adminLoyalty()}
+async function redeemLoyalty(clientId){if(!confirm('Confirmar o resgate de 1 corte grátis deste cliente?'))return;const r=await sb.from('loyalty_cards').select('free_cuts').eq('client_id',clientId).single();if(r.error)return alert(r.error.message);if(Number(r.data.free_cuts)<1)return alert('Este cliente não tem corte grátis disponível.');const u=await sb.from('loyalty_cards').update({free_cuts:Number(r.data.free_cuts)-1,updated_at:new Date().toISOString()}).eq('client_id',clientId);if(u.error)alert(u.error.message);else adminLoyalty()}
+
 async function adminClients(){
   adminArea.innerHTML='<div class="card"><div class="title">👤 Clientes</div><p class="small">Carregando...</p></div>';
   const r=await sb.from('profiles').select('id,full_name,phone,created_at,role').eq('role','client').order('created_at',{ascending:false}).limit(100);
@@ -786,7 +839,7 @@ async function loadHomeProducts(){
     <article class="product-card home-product-card">
       ${x.image_url
         ? `<img class="product-image" src="${esc(x.image_url)}" alt="${esc(x.name)}">`
-        : '<div class="product-image product-placeholder">🛍</div>'}
+        : '<div class="product-image product-placeholder">🛒</div>'}
       <strong>${esc(x.name)}</strong>
       <div class="price">R$ ${Number(x.price).toFixed(2).replace('.',',')}</div>
       <a class="btn primary" target="_blank" rel="noopener"
@@ -828,7 +881,7 @@ async function loadHomePromotions(){
 }
 
 async function adminProducts(){
-  adminArea.innerHTML='<div class="card"><div class="title">🛍 Produtos</div><p class="small">Carregando...</p></div>';
+  adminArea.innerHTML='<div class="card"><div class="title">🛒 Produtos</div><p class="small">Carregando...</p></div>';
 
   const r=await sb.from('products').select('*').order('sort_order').order('created_at',{ascending:false});
 
@@ -837,7 +890,7 @@ async function adminProducts(){
     return;
   }
 
-  adminArea.innerHTML='<div class="card"><div class="title">🛍 Loja de produtos</div><button class="btn primary" onclick="adminNewProduct()">＋ Novo produto</button>'+
+  adminArea.innerHTML='<div class="card"><div class="title">🛒 Loja de produtos</div><button class="btn primary" onclick="adminNewProduct()">＋ Novo produto</button>'+
     ((r.data||[]).map(x=>
       '<div class="item">'+
       (x.image_url?'<img class="product-image" src="'+esc(x.image_url)+'" alt="Produto">':'')+
@@ -944,7 +997,7 @@ function openStore(){
 
 async function loadClientProducts(){
   dataArea.innerHTML=
-    '<div class="card"><div class="title">🛍 Loja de produtos</div><p class="small">Carregando produtos...</p></div>';
+    '<div class="card"><div class="title">🛒 Loja de produtos</div><p class="small">Carregando produtos...</p></div>';
 
   const r=await sb
     .from('products')
@@ -963,7 +1016,7 @@ async function loadClientProducts(){
   dataArea.innerHTML=`
     <div class="card">
       <button class="btn secondary" onclick="dashboardHome()">← Voltar</button>
-      <div class="title">🛍 Loja de produtos</div>
+      <div class="title">🛒 Loja de produtos</div>
       <p class="small">Confira nossos produtos e faça seu pedido pelo WhatsApp.</p>
 
       <div class="products-row">
@@ -971,7 +1024,7 @@ async function loadClientProducts(){
           <div class="product-card">
             ${x.image_url
               ? `<img class="product-image" src="${esc(x.image_url)}" alt="${esc(x.name)}">`
-              : '<div class="product-image product-placeholder">🛍</div>'}
+              : '<div class="product-image product-placeholder">🛒</div>'}
             <strong>${esc(x.name)}</strong>
             <p class="small">${esc(x.description||'')}</p>
             <div class="price">R$ ${Number(x.price).toFixed(2).replace('.',',')}</div>
@@ -990,7 +1043,7 @@ async function loadClientPlans(){dataArea.innerHTML='<div class="card"><div clas
 
 
 // Versão do aplicativo
-document.title="Kekel Barbearia Mobile V1.8";
+document.title="Kekel Barbearia Mobile V1.8.1";
 init();
   
 
