@@ -540,12 +540,18 @@ function dashboardHome(){
         <strong>Loja de produtos</strong>
         <small>Conheça nossos produtos</small>
       </button>
+      <button class="home-tile" id="loyaltyTile" onclick="openLoyalty()" style="display:none">
+        <span class="home-icon">🎟️</span>
+        <strong>Cartão fidelidade</strong>
+        <small>Junte 10 cortes e ganhe 1 grátis</small>
+      </button>
     </div>
   `;
 
   if(currentRole==='client'){
     loadHomeProducts();
     loadHomePromotions();
+    refreshLoyaltyTile();
   }
 }
 async function loadServices(){dataArea.innerHTML='<div class="card">Carregando serviços...</div>';const r=await sb.from('services').select('id,name,duration_minutes,price').eq('active',true).order('name');if(r.error)return dataArea.innerHTML='<div class="card"><div class="msg err">'+r.error.message+'</div></div>';dataArea.innerHTML='<div class="card"><div class="title">Serviços</div>'+((r.data||[]).map(s=>'<div class="item service"><div><strong>'+esc(s.name)+'</strong><span class="small">'+(s.duration_minutes||30)+' min</span></div><div class="price">R$ '+Number(s.price||0).toFixed(2).replace('.',',')+'</div></div>').join('')||'<p class="small">Nenhum serviço ativo.</p>')+'</div>'}
