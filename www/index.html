@@ -1105,21 +1105,43 @@ async function loadClientPlans(){
   dataArea.innerHTML='<div class="card"><div class="title">⭐ Planos mensais</div><p class="small">Carregando...</p></div>';
   const [plans,own]=await Promise.all([
     sb.from('membership_plans').select('id,name,price').eq('active',true).order('sort_order'),
-    sb.from('membership_subscriptions').select('id,plan_id,status,requested_at').eq('client_id',currentUser.id).in('status',['pending','active']).order('requested_at',{ascending:false}).limit(1)
+    sb.from('membership_subscriptions').select('id,plan_id,status,requested_at').eq('client_id',currentUser.id).in('status',['pending','active']).order('requested_at',{ascending:false})
   ]);
   if(plans.error)return dataArea.innerHTML='<div class="card">'+adminMsg(plans.error.message)+'</div>';
-  if(own.error)return dataArea.innerHTML='<div class="card">'+adminMsg('Não foi possível consultar sua assinatura. Execute primeiro o SQL de configuração da V1.9. '+own.error.message)+'</div>';
-  const sub=own.data?.[0];
-  let html='<div class="card"><div class="title">⭐ Planos mensais</div><p class="small">Escolha seu plano e envie a solicitação. A ativação acontece depois que o administrador confirmar o pagamento.</p>';
-  if(sub){const plan=(plans.data||[]).find(p=>String(p.id)===String(sub.plan_id));html+='<div class="msg '+(sub.status==='active'?'ok':'')+'">'+(sub.status==='active'?'Sua assinatura está ATIVA.':'Sua solicitação está aguardando confirmação do pagamento.')+(plan?' Plano: '+esc(plan.name):'')+'</div>';}
-  html+=(plans.data||[]).map(x=>{const selected=sub&&String(sub.plan_id)===String(x.id);let action='';if(selected){action='<button class="btn secondary" disabled>'+(sub.status==='active'?'✓ Este é seu plano ativo':'✓ Solicitação enviada para este plano')+'</button>';}else if(sub){action='<button class="btn secondary" disabled>Você já tem uma solicitação/assinatura em outro plano</button>';}else{action='<button class="btn primary" onclick="requestMembership('+Number(x.id)+')">Solicitar este plano</button>';}return '<div class="item"><strong>'+esc(x.name)+'</strong><div class="price">R$ '+Number(x.price).toFixed(2).replace('.',',')+' / mês</div>'+action+'</div>';}).join('')||'<p class="small">Nenhum plano disponível no momento.</p>';
+  if(own.error)return dataArea.innerHTML='<div class="card">'+adminMsg('Não foi possível consultar seus planos. Execute o SQL de atualização da troca de planos. '+own.error.message)+'</div>';
+  const rows=own.data||[],active=rows.find(x=>x.status==='active')||null,pending=rows.find(x=>x.status==='pending')||null;
+  const planName=id=>(plans.data||[]).find(p=>String(p.id)===String(id))?.name||'Plano';
+  let html='<div class="card"><div class="title">⭐ Planos mensais</div><p class="small">Escolha seu plano. A ativação ou troca acontece depois que o administrador confirmar o pagamento.</p>';
+  if(active)html+='<div class="msg ok">Seu plano atual está ATIVO: '+esc(planName(active.plan_id))+'.</div>';
+  if(pending)html+='<div class="msg">'+(active?'Sua solicitação de troca está aguardando confirmação. Novo plano: ':'Sua solicitação está aguardando confirmação do pagamento. Plano: ')+esc(planName(pending.plan_id))+'.<button class="btn danger" style="margin-top:10px" onclick="cancelMembershipRequest(\''+pending.id+'\')">Desistir desta solicitação</button></div>';
+  html+=(plans.data||[]).map(x=>{
+    const isActive=active&&String(active.plan_id)===String(x.id),isPending=pending&&String(pending.plan_id)===String(x.id);
+    let action='';
+    if(isActive)action='<button class="btn secondary" disabled>✓ Seu plano atual</button>';
+    else if(isPending)action='<button class="btn secondary" disabled>⏳ Troca solicitada — aguardando aprovação</button>';
+    else action='<button class="btn primary" onclick="requestMembership('+Number(x.id)+')">'+(pending?'Trocar solicitação para este plano':active?'Solicitar troca para este plano':'Solicitar este plano')+'</button>';
+    return '<div class="item"><strong>'+esc(x.name)+'</strong><div class="price">R$ '+Number(x.price).toFixed(2).replace('.',',')+' / mês</div>'+action+'</div>';
+  }).join('')||'<p class="small">Nenhum plano disponível no momento.</p>';
   html+='</div>';dataArea.innerHTML=html;
 }
 async function requestMembership(planId){
-  if(!confirm('Deseja solicitar este plano? Ele só será ativado após a confirmação do pagamento pelo administrador.'))return;
+  const {data:rows,error}=await sb.from('membership_subscriptions').select('id,plan_id,status').eq('client_id',currentUser.id).in('status',['pending','active']);
+  if(error)return alert('Não foi possível consultar seus planos: '+error.message);
+  const active=(rows||[]).find(x=>x.status==='active'),pending=(rows||[]).find(x=>x.status==='pending');
+  if(active&&String(active.plan_id)===String(planId))return alert('Este já é seu plano atual.');
+  if(pending&&String(pending.plan_id)===String(planId))return alert('Você já solicitou este plano.');
+  const msg=active?'Deseja solicitar a troca do plano '+(pending?'pendente ':'')+'para este novo plano? Seu plano atual continuará ativo até o administrador confirmar o pagamento.':pending?'Deseja substituir sua solicitação pendente por este plano?':'Deseja solicitar este plano? Ele só será ativado após a confirmação do pagamento pelo administrador.';
+  if(!confirm(msg))return;
+  if(pending){const del=await sb.from('membership_subscriptions').delete().eq('id',pending.id).eq('status','pending');if(del.error)return alert('Não foi possível substituir a solicitação anterior: '+del.error.message);}
   const r=await sb.from('membership_subscriptions').insert({client_id:currentUser.id,plan_id:planId,status:'pending'});
-  if(r.error){alert('Não foi possível solicitar o plano: '+r.error.message);return;}
-  alert('Solicitação enviada! Aguarde a confirmação do pagamento pela Kekel Barbearia.');loadClientPlans();
+  if(r.error){alert('Não foi possível solicitar o plano: '+r.error.message);loadClientPlans();return;}
+  alert(active?'Solicitação de troca enviada! Seu plano atual continua ativo até a aprovação.':'Solicitação enviada! Aguarde a confirmação do pagamento pela Kekel Barbearia.');loadClientPlans();
+}
+async function cancelMembershipRequest(id){
+  if(!confirm('Deseja desistir desta solicitação pendente? Seu plano atual, se houver, continuará ativo.'))return;
+  const r=await sb.from('membership_subscriptions').delete().eq('id',id).eq('client_id',currentUser.id).eq('status','pending');
+  if(r.error)return alert('Não foi possível cancelar a solicitação: '+r.error.message);
+  alert('Solicitação cancelada.');loadClientPlans();
 }
 async function adminMemberships(){
   adminArea.innerHTML='<div class="card"><div class="title">🧾 Assinaturas</div><p class="small">Carregando solicitações...</p></div>';
@@ -1133,7 +1155,7 @@ async function adminMemberships(){
   const cm=Object.fromEntries((clients.data||[]).map(x=>[x.id,x])),pm=Object.fromEntries((plans.data||[]).map(x=>[String(x.id),x]));
   adminArea.innerHTML='<div class="card"><div class="title">🧾 Assinaturas</div><p class="small">Confirme somente depois de receber o pagamento.</p>'+ (rows.map(x=>{const c=cm[x.client_id]||{},p=pm[String(x.plan_id)]||{};return '<div class="item">'+(c.avatar_url?'<img class="photo" src="'+esc(c.avatar_url)+'" alt="Foto do cliente">':'')+'<strong>'+esc(c.full_name||'Cliente')+'</strong><div class="small">'+esc(c.phone||'Sem telefone')+'<br>Plano: '+esc(p.name||'Plano')+' • R$ '+Number(p.price||0).toFixed(2).replace('.',',')+'/mês<br>Solicitado em: '+(x.requested_at?new Date(x.requested_at).toLocaleString('pt-BR'):'—')+'</div><span class="badge">'+(x.status==='active'?'ATIVA':x.status==='pending'?'PENDENTE':esc(x.status))+'</span>'+(x.status==='pending'?'<button class="btn primary" onclick="confirmMembership(\''+x.id+'\')">✅ Confirmar pagamento e ativar</button><button class="btn danger" onclick="rejectMembership(\''+x.id+'\')">Recusar solicitação</button>':'')+'</div>';}).join('')||'<p class="small">Nenhuma solicitação de assinatura.</p>')+'</div>';
 }
-async function confirmMembership(id){if(!confirm('Confirma que recebeu o pagamento e deseja ativar esta assinatura?'))return;const r=await sb.from('membership_subscriptions').update({status:'active',confirmed_at:new Date().toISOString(),confirmed_by:currentUser.id}).eq('id',id).eq('status','pending');if(r.error)return alert('Não foi possível ativar: '+r.error.message);adminMemberships();}
+async function confirmMembership(id){if(!confirm('Confirma que recebeu o pagamento e deseja ativar este plano? Se o cliente já tiver outro plano ativo, ele será encerrado automaticamente.'))return;const r=await sb.rpc('admin_confirm_membership',{p_subscription_id:id});if(r.error)return alert('Não foi possível confirmar a assinatura: '+r.error.message);alert('Pagamento confirmado e plano ativado com sucesso.');adminMemberships();}
 async function rejectMembership(id){if(!confirm('Deseja recusar esta solicitação?'))return;const r=await sb.from('membership_subscriptions').update({status:'rejected'}).eq('id',id).eq('status','pending');if(r.error)return alert(r.error.message);adminMemberships();}
 async function adminAgenda(selectedDate){
   const d=selectedDate||adminDate(),dateLabel=new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
