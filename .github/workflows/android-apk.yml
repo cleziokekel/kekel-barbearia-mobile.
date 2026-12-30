@@ -25,7 +25,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-        
 
       - name: Instalar dependências
         run: npm install
@@ -35,6 +34,12 @@ jobs:
 
       - name: Sincronizar aplicativo
         run: npx cap sync android
+
+      - name: Aplicar ícones oficiais da Kekel Barbearia
+        run: |
+          mkdir -p /tmp/kekel-icons
+          unzip -o resources/Kekel-Barbearia-Icones-Android.zip -d /tmp/kekel-icons
+          cp -R /tmp/kekel-icons/res/. android/app/src/main/res/
 
       - name: Gerar APK de teste
         run: |
@@ -49,3 +54,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  
