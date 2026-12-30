@@ -40,7 +40,8 @@ jobs:
           mkdir -p /tmp/kekel-icons
           unzip -o resources/Kekel-Barbearia-Icones-Android.zip -d /tmp/kekel-icons
           cp -R /tmp/kekel-icons/res/. android/app/src/main/res/
-            - name: Configurar logo como ícone oficial
+
+      - name: Configurar logo como ícone oficial
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -61,7 +62,7 @@ jobs:
 
           arvore.write(caminho, encoding="utf-8", xml_declaration=True)
           print("Ícone oficial configurado!")
-          PY    
+          PY
 
       - name: Gerar APK de teste
         run: |
