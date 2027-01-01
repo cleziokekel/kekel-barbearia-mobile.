@@ -39,6 +39,7 @@ jobs:
         run: |
           mkdir -p /tmp/kekel-icons
           unzip -o resources/Kekel-Barbearia-Icones-Android.zip -d /tmp/kekel-icons
+          test -f /tmp/kekel-icons/res/mipmap-xxxhdpi/ic_launcher.png
           cp -R /tmp/kekel-icons/res/. android/app/src/main/res/
 
       - name: Configurar logo como ícone oficial
